@@ -76,14 +76,15 @@ button{border-radius:999px;font-weight:500}
   #rotR{width:88px;height:88px;font-size:2.6rem;right:24px}
   #rotL,#rotR{display:none !important}
 
-#dial{position:fixed;left:24px;bottom:calc(24px + env(safe-area-inset-bottom,0px));width:116px;height:116px;border-radius:50%;z-index:20;touch-action:none;cursor:grab;
+#dial{position:fixed;left:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:136px;height:136px;border-radius:50%;z-index:20;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;
 background:radial-gradient(circle,#fff 0 62%,transparent 63%),repeating-conic-gradient(rgba(15,155,176,.75) 0 1.5deg,transparent 1.5deg 15deg),#e8f1f4;
 border:3px solid var(--accent);box-shadow:0 8px 22px rgba(30,60,75,.35)}
 #dial::after{content:"";position:absolute;left:50%;top:50%;width:12px;height:12px;margin:-6px;border-radius:50%;background:var(--accent)}
 #dneedle{position:absolute;left:50%;top:50%;width:14px;height:48px;margin:-48px 0 0 -7px;transform-origin:50% 100%;
 background:linear-gradient(90deg,#8a9ca6,#fff,#7f929c);clip-path:polygon(50% 0,100% 28%,100% 100%,0 100%,0 28%)}
 #dtxt{position:absolute;left:0;right:0;bottom:14px;text-align:center;font-size:.8rem;font-weight:600;color:var(--soft);pointer-events:none}
-#dial.hot{box-shadow:0 0 0 7px rgba(15,155,176,.35),0 8px 22px rgba(30,60,75,.35)}
+#dial.hot{box-shadow:0 0 0 8px rgba(15,155,176,.35),0 8px 22px rgba(30,60,75,.35);background-color:#dff5f7}
+@media(max-width:640px){#dial{width:124px;height:124px;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px))}}
 </style>
 
 </head>
@@ -107,13 +108,13 @@ background:linear-gradient(90deg,#8a9ca6,#fff,#7f929c);clip-path:polygon(50% 0,1
   <div id="intro">Press and hold then drag the paddle to start</div>
   <div id="done"><div><h2>Congratulations 🎉</h2><p id="dmsg"></p><button id="nx">Next</button></div></div>
 </div>
-<p class="hint">กดค้างไว้แล้วลากไม้เพื่อแยกเม็ดยาลงในถาดที่มีสีตรงกัน / เลื่อนไม้ไปวางบนแป้นหมุน (มุมซ้ายล่าง) แล้วหมุนเป็นวงกลมเพื่อหมุนไม้ หรือใช้ล้อเมาส์ / Tilt: สำหรับหมุนปากกาปรับองศา</p>
+<p class="hint">ลากนิ้วบนกระดานเพื่อเลื่อนไม้ปาด · ใช้นิ้วแตะค้างแล้วลากวนรอบแป้นวงกลมมุมซ้ายล่างเพื่อหมุนองศา · บน iPad สามารถใช้อีกนิ้วหมุนแป้นพร้อมกับเลื่อนไม้ได้</p>
 
 <div id="menu"><div class="mbox"><div class="mlogo">💊</div><h2>Pill & Chill</h2><p>Pill Sort · Relaxing Game</p>
 <button id="mNew">▶ New Game</button><button id="mCont">↻ Continue <small id="mInfo"></small></button><button id="mClose" style="display:none">Back to Game</button></div>
 <i class="fp f1"></i><i class="fp f2"></i><i class="fp f3"></i><i class="fp f4"></i><i class="fp f5"></i></div>
 
-<div id="dial"><div id="dneedle"></div><span id="dtxt">0°</span></div>
+<div id="dial" role="group" aria-label="แตะค้างแล้วลากวนรอบวงเพื่อหมุนไม้"><div id="dneedle"></div><span id="dtxt">0°</span></div>
 <div id="dbg" style="display:none;position:fixed;right:8px;;bottom:8px;font:12px monospace;color:#5f747d;z-index:30"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
 <script>
@@ -172,6 +173,8 @@ function tone(f,d,g,type){
 function chime(){if(!$('snd').checked)return;tone(880,.25,.09);setTimeout(()=>tone(1318,.35,.07),70)}
 function pos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
 const pts=new Map();
+// แยก pointer ของแป้นหมุนออกจาก pointer บนกระดาน เพื่อให้ใช้นิ้วหนึ่งหมุนและอีกนิ้วลากไม้ได้พร้อมกัน
+const dialPointers=new Map();
 let tAz=null,tiltOn=false;const TILT=1;   // ถ้าหมุนผิดทาง เปลี่ยน 1 เป็น -1
 
 let pl=null;   // มุมล่าสุดของปากกาบนลูกบิด
@@ -188,7 +191,7 @@ function upd(){
       pl=a2;
     }else pl=null;
   }else pl=null;
-  dial.classList.toggle('hot',hot);
+  dial.classList.toggle('hot',hot||dialPointers.size>0);
   // โหมดเอียงปากกา (ถ้าไม่ได้ใช้ ลบบล็อกนี้ได้)
   if(tiltOn&&p&&p.t==='pen'&&p.az!==undefined&&p.al<1.15){
     if(tAz===null)tAz=p.az;
@@ -358,15 +361,30 @@ $('rotR').addEventListener('pointerdown',e=>{e.preventDefault();rotDir=dir});
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='q')ang-=.15;if(k==='e')ang+=.15;if(k==='r')ang+=Math.PI/2});
 cv.addEventListener('wheel',e=>{e.preventDefault();ang+=Math.sign(e.deltaY)*.12},{passive:false});
 $('nx').onclick=()=>{lvl=(lvl+1)%LEVELS.length;build()};
-const dial=$('dial');let dl=null;
+const dial=$('dial');
 function dAng(e){const r=dial.getBoundingClientRect();return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))}
-dial.addEventListener('pointerdown',e=>{e.preventDefault();dial.setPointerCapture(e.pointerId);dl=dAng(e)});
-dial.addEventListener('pointermove',e=>{
-  if(dl===null)return;const a=dAng(e);let d=a-dl;
-  while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
-  ang+=d;dl=a;                       // เอานิ้ววนไปทางไหน ไม้หมุนตามไปทางนั้น
+// แตะค้างบนแป้นแล้วลากวนรอบวงเพื่อหมุนไม้ รองรับ multi-touch บน iPad
+// การจับ pointer แยกจาก canvas จึงยังใช้อีกนิ้วลากไม้ปาดบนกระดานได้พร้อมกัน
+dial.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  try{dial.setPointerCapture(e.pointerId)}catch(err){}
+  dialPointers.set(e.pointerId,dAng(e));
+  dial.classList.add('hot');
 });
-['pointerup','pointercancel'].forEach(n=>dial.addEventListener(n,()=>{dl=null}));
+dial.addEventListener('pointermove',e=>{
+  if(!dialPointers.has(e.pointerId))return;
+  e.preventDefault();
+  const a=dAng(e);let d=a-dialPointers.get(e.pointerId);
+  while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
+  ang+=d;
+  dialPointers.set(e.pointerId,a); // ลากวนไปทางไหน ไม้หมุนตามไปทางนั้น
+});
+function endDialPointer(e){
+  dialPointers.delete(e.pointerId);
+  dial.classList.toggle('hot',dialPointers.size>0);
+}
+['pointerup','pointercancel','lostpointercapture'].forEach(n=>dial.addEventListener(n,endDialPointer));
 $('tilt').onclick=()=>{tiltOn=!tiltOn;tAz=null;$('tilt').textContent='✏️ Tilt: '+(tiltOn?'on':'off');toast(tiltOn?'เอียงปากกาเพื่อหมุนไม้':'ปิดการหมุนด้วยการเอียง')};
 build();loop();openMenu();
 </script>
