@@ -84,7 +84,19 @@ border:3px solid var(--accent);box-shadow:0 8px 22px rgba(30,60,75,.35)}
 background:linear-gradient(90deg,#8a9ca6,#fff,#7f929c);clip-path:polygon(50% 0,100% 28%,100% 100%,0 100%,0 28%)}
 #dtxt{position:absolute;left:0;right:0;bottom:14px;text-align:center;font-size:.8rem;font-weight:600;color:var(--soft);pointer-events:none}
 #dial.hot{box-shadow:0 0 0 8px rgba(15,155,176,.35),0 8px 22px rgba(30,60,75,.35);background-color:#dff5f7}
-@media(max-width:640px){#dial{width:124px;height:124px;left:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px))}}
+@media(max-width:640px){#dial{width:112px;height:112px;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px))}}
+
+/* จอยเสมือนมุมขวาล่าง: ใช้ดันค้างเพื่อเคลื่อนตำแหน่งไม้ */
+#moveStick{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:136px;height:136px;border-radius:50%;z-index:20;touch-action:none;user-select:none;-webkit-user-select:none;
+  border:3px solid var(--accent);background:radial-gradient(circle,rgba(255,255,255,.96) 0 31%,rgba(15,155,176,.12) 32% 58%,rgba(255,255,255,.72) 59% 100%);
+  box-shadow:0 8px 22px rgba(30,60,75,.35);}
+#moveStick::before{content:"";position:absolute;inset:12px;border:1px dashed rgba(15,155,176,.55);border-radius:50%;pointer-events:none}
+#moveStick.hot{box-shadow:0 0 0 8px rgba(15,155,176,.22),0 8px 22px rgba(30,60,75,.35);background-color:#dff5f7}
+#moveKnob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:0;border-radius:50%;transform:translate(-50%,-50%);display:grid;place-items:center;
+  background:linear-gradient(145deg,#ffffff,#c8dce3);border:2px solid #8baeb9;color:#0b8295;font-size:1.35rem;font-weight:700;
+  box-shadow:0 4px 10px rgba(30,60,75,.3);pointer-events:none}
+#moveHint{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:var(--soft);font-size:.68rem;font-weight:700;letter-spacing:.08em;pointer-events:none}
+@media(max-width:640px){#moveStick{width:112px;height:112px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px))}#moveKnob{width:46px;height:46px;font-size:1.1rem}#moveHint{font-size:.6rem;bottom:5px}}
 </style>
 
 </head>
@@ -105,16 +117,17 @@ background:linear-gradient(90deg,#8a9ca6,#fff,#7f929c);clip-path:polygon(50% 0,1
 <div class="wrap">
   <canvas id="c" width="1800" height="1200" aria-label="โต๊ะเรียงเม็ดยา"></canvas>
   <div id="toast"></div>
-  <div id="intro">Press and hold then drag the paddle to start</div>
+  <div id="intro">ใช้จอยขวาเลื่อนไม้ และวงกลมซ้ายหมุนองศา</div>
   <div id="done"><div><h2>Congratulations 🎉</h2><p id="dmsg"></p><button id="nx">Next</button></div></div>
 </div>
-<p class="hint">ลากนิ้วบนกระดานเพื่อเลื่อนไม้ปาด · ใช้นิ้วแตะค้างแล้วลากวนรอบแป้นวงกลมมุมซ้ายล่างเพื่อหมุนองศา · บน iPad สามารถใช้อีกนิ้วหมุนแป้นพร้อมกับเลื่อนไม้ได้</p>
+<p class="hint">ใช้จอยมุมขวาล่างดันค้างเพื่อเลื่อนตำแหน่งไม้ปาด · ใช้วงกลมมุมซ้ายล่างลากวนเพื่อหมุนองศา · ใช้สองนิ้วควบคุมทั้งสองอย่างพร้อมกันได้</p>
 
 <div id="menu"><div class="mbox"><div class="mlogo">💊</div><h2>Pill & Chill</h2><p>Pill Sort · Relaxing Game</p>
 <button id="mNew">▶ New Game</button><button id="mCont">↻ Continue <small id="mInfo"></small></button><button id="mClose" style="display:none">Back to Game</button></div>
 <i class="fp f1"></i><i class="fp f2"></i><i class="fp f3"></i><i class="fp f4"></i><i class="fp f5"></i></div>
 
 <div id="dial" role="group" aria-label="แตะค้างแล้วลากวนรอบวงเพื่อหมุนไม้"><div id="dneedle"></div><span id="dtxt">0°</span></div>
+<div id="moveStick" role="group" aria-label="จอยควบคุมตำแหน่งไม้ปาด"><div id="moveKnob">✥</div><span id="moveHint">MOVE</span></div>
 <div id="dbg" style="display:none;position:fixed;right:8px;;bottom:8px;font:12px monospace;color:#5f747d;z-index:30"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
 <script>
@@ -138,6 +151,7 @@ const GR=Array.from({length:140},()=>[rand(0,W),rand(0,H),rand(.4,1.3)]);
 
 function build(sv){
   const L=LEVELS[lvl];finished=false;okFrames=0;started=0;elapsed=0;$('done').classList.remove('on');$('intro').classList.remove('off');carry=sv?(sv.el||0):0;
+  pts.clear();dialPointers.clear();moveActive=false;movePointerId=null;moveVector={x:0,y:0};moveAnchor={x:W/2,y:H/2};ptr.down=false;wasDown=false;$('moveStick').classList.remove('hot');$('moveKnob').style.transform='translate(-50%,-50%)';
   engine=Engine.create({gravity:{x:0,y:0},positionIterations:10,velocityIterations:8});pills=[];zones=[];
   const o={isStatic:true,friction:0,restitution:.2},t=80;
   World.add(engine.world,[Bodies.rectangle(W/2,-t/2,W+200,t,o),Bodies.rectangle(W/2,H+t/2,W+200,t,o),Bodies.rectangle(-t/2,H/2,t,H+200,o),Bodies.rectangle(W+t/2,H/2,t,H+200,o)]);
@@ -175,30 +189,31 @@ function pos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W
 const pts=new Map();
 // แยก pointer ของแป้นหมุนออกจาก pointer บนกระดาน เพื่อให้ใช้นิ้วหนึ่งหมุนและอีกนิ้วลากไม้ได้พร้อมกัน
 const dialPointers=new Map();
+let moveActive=false,movePointerId=null,moveVector={x:0,y:0},moveAnchor={x:W/2,y:H/2};
 let tAz=null,tiltOn=false;const TILT=1;   // ถ้าหมุนผิดทาง เปลี่ยน 1 เป็น -1
 
 let pl=null;   // มุมล่าสุดของปากกาบนลูกบิด
 function upd(){
   const a=[...pts.values()],p=a.find(q=>q.t==='pen')||a[0];   // Apple Pencil มาก่อนนิ้ว
-  ptr.down=!!p;if(p){ptr.x=p.x;ptr.y=p.y;ptr.t=p.t}
-  // ปากกาเลื่อนเข้าไปบนลูกบิด: หยุดปาด แล้ววนปากกาเพื่อหมุนไม้
-  let hot=false;
-  if(p&&p.t==='pen'){
+  if(moveActive){ptr.down=true;ptr.x=moveAnchor.x;ptr.y=moveAnchor.y;ptr.t='touch'}
+  else{ptr.down=!!p;if(p){ptr.x=p.x;ptr.y=p.y;ptr.t=p.t}}
+  // ใช้ Apple Pencil แตะบริเวณแป้นได้เช่นเดิม (เมื่อไม่ได้ใช้จอยบังคับไม้)
+  let hot=dialPointers.size>0;
+  if(!moveActive&&p&&p.t==='pen'){
     const r=dial.getBoundingClientRect(),dx=p.cx-(r.left+r.width/2),dy=p.cy-(r.top+r.height/2);
     if(Math.hypot(dx,dy)<r.width/2+10){
       hot=true;ptr.down=false;const a2=Math.atan2(dy,dx);
       if(pl!==null){let d=a2-pl;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;ang+=d}
       pl=a2;
     }else pl=null;
-  }else pl=null;
-  dial.classList.toggle('hot',hot||dialPointers.size>0);
-  // โหมดเอียงปากกา (ถ้าไม่ได้ใช้ ลบบล็อกนี้ได้)
+  }else if(!moveActive)pl=null;
+  dial.classList.toggle('hot',hot);
   if(tiltOn&&p&&p.t==='pen'&&p.az!==undefined&&p.al<1.15){
     if(tAz===null)tAz=p.az;
     else{let d=p.az-tAz;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
       if(Math.abs(d)>.02){ang+=d*TILT;tAz=p.az}}
   }else tAz=null;
-  $('dbg').textContent='pointers: '+a.map(q=>q.t).join(',')+' | az: '+(p&&p.az!==undefined?Math.round(p.az*57.3)+'°':'n/a');
+  $('dbg').textContent='pointers: '+a.map(q=>q.t).join(',')+(moveActive?' + joystick':'')+' | az: '+(p&&p.az!==undefined?Math.round(p.az*57.3)+'°':'n/a');
 }
 
 cv.addEventListener('pointerdown',e=>{
@@ -212,6 +227,19 @@ cv.addEventListener('pointermove',e=>{if(pts.has(e.pointerId)){pts.set(e.pointer
 ['pointerup','pointercancel'].forEach(n=>cv.addEventListener(n,e=>{pts.delete(e.pointerId);upd()}));
 
 function step(){
+  // จอยเป็นอนาล็อก: ดันไปทิศไหน ไม้จะเคลื่อนต่อเนื่องไปทางนั้น และหยุดเมื่อปล่อย
+  if(moveActive){
+    const mag=Math.hypot(moveVector.x,moveVector.y),dead=.10;
+    if(mag>dead){
+      const power=Math.min(1,(mag-dead)/(1-dead));
+      const speed=7.2*power;
+      moveAnchor.x+=moveVector.x/mag*speed;
+      moveAnchor.y+=moveVector.y/mag*speed;
+      moveAnchor.x=Math.max(110,Math.min(W-110,moveAnchor.x));
+      moveAnchor.y=Math.max(115,Math.min(H-115,moveAnchor.y));
+    }
+    ptr.down=true;ptr.x=moveAnchor.x;ptr.y=moveAnchor.y;ptr.t='touch';
+  }
   $('dneedle').style.transform='rotate('+ang+'rad)';
   $('dtxt').textContent=Math.round(((ang*180/Math.PI)%360+360)%360)+'°';
   if(rotDir)ang+=rotDir*.06;   // ยิ่งเลขมาก หมุนยิ่งเร็ว
@@ -385,6 +413,38 @@ function endDialPointer(e){
   dial.classList.toggle('hot',dialPointers.size>0);
 }
 ['pointerup','pointercancel','lostpointercapture'].forEach(n=>dial.addEventListener(n,endDialPointer));
+
+// จอยขวาล่างควบคุมตำแหน่งไม้ แยก pointer capture จากแป้นหมุนซ้าย
+const moveStick=$('moveStick'),moveKnob=$('moveKnob');
+const JOY_RADIUS=42;
+function updateMoveStick(e){
+  const r=moveStick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  let dx=e.clientX-cx,dy=e.clientY-cy,d=Math.hypot(dx,dy);
+  if(d>JOY_RADIUS){dx=dx*JOY_RADIUS/d;dy=dy*JOY_RADIUS/d;d=JOY_RADIUS}
+  moveVector={x:dx/JOY_RADIUS,y:dy/JOY_RADIUS};
+  moveKnob.style.transform='translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px))';
+}
+moveStick.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  if(movePointerId!==null)return;
+  movePointerId=e.pointerId;moveActive=true;moveStick.classList.add('hot');
+  try{moveStick.setPointerCapture(e.pointerId)}catch(err){}
+  updateMoveStick(e);upd();
+  if(!started){started=1;t0=performance.now()-carry*1000;$('intro').classList.add('off')}
+  if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(err){}}
+  if(AC&&AC.state==='suspended')AC.resume();
+});
+moveStick.addEventListener('pointermove',e=>{
+  if(e.pointerId!==movePointerId)return;
+  e.preventDefault();updateMoveStick(e);
+});
+function endMoveStick(e){
+  if(e.pointerId!==movePointerId)return;
+  moveActive=false;movePointerId=null;moveVector={x:0,y:0};
+  moveStick.classList.remove('hot');moveKnob.style.transform='translate(-50%,-50%)';upd();
+}
+['pointerup','pointercancel','lostpointercapture'].forEach(n=>moveStick.addEventListener(n,endMoveStick));
 $('tilt').onclick=()=>{tiltOn=!tiltOn;tAz=null;$('tilt').textContent='✏️ Tilt: '+(tiltOn?'on':'off');toast(tiltOn?'เอียงปากกาเพื่อหมุนไม้':'ปิดการหมุนด้วยการเอียง')};
 build();loop();openMenu();
 </script>
