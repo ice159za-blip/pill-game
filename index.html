@@ -98,36 +98,38 @@ background:linear-gradient(90deg,#8a9ca6,#fff,#7f929c);clip-path:polygon(50% 0,1
   box-shadow:0 4px 10px rgba(30,60,75,.3);pointer-events:none}
 #moveHint{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:var(--soft);font-size:.68rem;font-weight:700;letter-spacing:.08em;pointer-events:none}
   
-@media(max-width:640px){
-  
-  /* วงหมุนซ้าย */
-  #dial{
-    width:140px;
-    height:140px;
-    left:12px;
-    bottom:calc(12px + env(safe-area-inset-bottom,0px));
+/* iPad / Tablet Touch Controls */
+@media (pointer: coarse) {
+
+  /* วงหมุนองศาด้านซ้าย */
+  #dial {
+    width: 180px !important;
+    height: 180px !important;
+    left: 20px !important;
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important;
   }
 
-  /* จอยขวา */
-  #moveStick{
-    width:140px;
-    height:140px;
-    right:12px;
-    bottom:calc(12px + env(safe-area-inset-bottom,0px));
+  /* จอยบังคับไม้ด้านขวา */
+  #moveStick {
+    width: 180px !important;
+    height: 180px !important;
+    right: 20px !important;
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px)) !important;
   }
 
-  /* หัวจอยตรงกลาง */
-  #moveKnob{
-    width:56px;
-    height:56px;
-    font-size:1.2rem;
+  /* หัวจอย */
+  #moveKnob {
+    width: 72px !important;
+    height: 72px !important;
+    font-size: 1.3rem !important;
   }
 
   /* ข้อความ MOVE */
-  #moveHint{
-    font-size:0.7rem;
-    bottom:5px;
+  #moveHint {
+    font-size: 0.75rem !important;
+    bottom: 8px !important;
   }
+}
 
 </style>
 
